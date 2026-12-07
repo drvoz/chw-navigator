@@ -3,12 +3,12 @@
 // These web keys are not secrets; access is controlled by firestore.rules.
 // While apiKey still says REPLACE_ME the app runs in local DEMO mode.
 export const firebaseConfig = {
-  apiKey: 'REPLACE_ME',
-  authDomain: 'REPLACE_ME.firebaseapp.com',
-  projectId: 'REPLACE_ME',
-  storageBucket: 'REPLACE_ME.firebasestorage.app',
-  messagingSenderId: 'REPLACE_ME',
-  appId: 'REPLACE_ME',
+  apiKey: "AIzaSyARR04Dh-XfR4-PPLqqJrES-3eZYfM5UFA",
+  authDomain: "chw-future.firebaseapp.com",
+  projectId: "chw-future",
+  storageBucket: "chw-future.firebasestorage.app",
+  messagingSenderId: "196082294715",
+  appId: "1:196082294715:web:f7449c5d264de5eb826e9e"
 };
 
 // Google accounts allowed into the facilitator console.
