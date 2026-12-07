@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Keep in sync with ADMIN_EMAILS in src/config.js
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email.lower() in ['john@drvoz.com', 'javoz@uic.edu', 'elitzsey@uic.edu', 'simjockey@gmail.com'];
+    }
+    function signedIn() { return request.auth != null; }
+    function str(v, max) { return v is string && v.size() <= max; }
+    function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
+
+    match /cohorts/{code} {
+      function cohort() { return get(/databases/$(database)/documents/cohorts/$(code)).data; }
+      function isOpen() { return exists(/databases/$(database)/documents/cohorts/$(code)) && cohort().open == true; }
+
+      allow read: if signedIn();
+      allow write: if isAdmin();
+
+      // One play record per anonymous player (doc id = their anonymous uid). No names are collected.
+      // Only the facilitator can read individual play records.
+      match /plays/{uid} {
+        allow read: if isAdmin();
+        allow write: if signedIn() && request.auth.uid == uid && isOpen()
+          && request.resource.data.keys().hasOnly(['path', 'roles', 'meters', 'ending', 'completed', 'wishesWritten', 'ideasShared', 'program', 'year', 'at'])
+          && strList(request.resource.data.path, 40);
+      }
+
+      // Ideas carry no author field, so they cannot be traced to a player.
+      // Create-only for students; the facilitator can hide (update) or delete.
+      match /ideas/{id} {
+        allow read: if signedIn();
+        allow create: if signedIn() && isOpen()
+          && request.resource.data.keys().hasOnly(['title', 'what', 'barrier', 'wish', 'scene', 'pillar', 'horizon', 'users', 'tech', 'at'])
+          && str(request.resource.data.title, 70) && request.resource.data.title.size() > 0
+          && str(request.resource.data.what, 400)
+          && str(request.resource.data.barrier, 160)
+          && str(request.resource.data.wish, 500)
+          && str(request.resource.data.scene, 20)
+          && request.resource.data.pillar in ['fin', 'wf', 'dig', 'int', 'evi', 'wild']
+          && request.resource.data.horizon in ['now', 'near', 'moon']
+          && strList(request.resource.data.users, 6)
+          && strList(request.resource.data.tech, 10);
+        allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']);
+        allow delete: if isAdmin();
+      }
+
+      // Stars: one doc per anonymous player, up to 5 idea ids.
+      match /votes/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == uid && isOpen()
+          && request.resource.data.keys().hasOnly(['ideas', 'at'])
+          && strList(request.resource.data.ideas, 5);
+      }
+    }
+  }
+}

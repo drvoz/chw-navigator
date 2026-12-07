@@ -1,0 +1,41 @@
+name: Deploy to Firebase
+
+# Builds the site and deploys Hosting + Firestore rules.
+# Runs on every push to main, or by hand from the Actions tab ("Run workflow").
+# Needs two repo settings:
+#   secret   FIREBASE_SERVICE_ACCOUNT = full JSON of a service account key
+#            (Firebase console → Project settings → Service accounts → Generate new private key)
+#   variable FIREBASE_PROJECT_ID      = your Firebase project id (Settings → Secrets and variables → Actions → Variables)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check settings
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$SA" ] || [ -z "$PID" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret and the FIREBASE_PROJECT_ID variable under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy hosting and Firestore rules
+        run: npx firebase deploy --only hosting,firestore:rules --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
